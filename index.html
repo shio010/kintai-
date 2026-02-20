@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>勤怠 / KINTAI</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Noto+Sans+JP:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --surface: #16161a;
+    --border: #2a2a32;
+    --accent-in: #00e5a0;
+    --accent-out: #ff4d6d;
+    --accent-idle: #4a4a5a;
+    --text: #e8e8f0;
+    --text-muted: #6b6b80;
+    --tag-home: #7b61ff;
+    --tag-office: #ff9f43;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+  }
+
+  /* Ambient background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 40% at 20% 80%, rgba(0,229,160,0.06) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 50% at 80% 20%, rgba(123,97,255,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 520px;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .clock {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.4rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .date-str {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+    margin-top: 2px;
+  }
+
+  /* Main punch card */
+  .punch-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .punch-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(0,229,160,0.04) 0%, transparent 70%);
+    pointer-events: none;
+    transition: background 0.8s ease;
+  }
+
+  .punch-card.is-in::before {
+    background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(0,229,160,0.08) 0%, transparent 70%);
+  }
+
+  .status-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-family: 'Syne', sans-serif;
+  }
+
+  /* Big punch button */
+  .punch-btn {
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    position: relative;
+    transition: transform 0.15s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.3s ease;
+    background: #1e1e26;
+    box-shadow:
+      0 0 0 2px var(--accent-idle),
+      0 0 40px -10px transparent,
+      inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+
+  .punch-btn:hover {
+    transform: scale(1.04);
+  }
+
+  .punch-btn:active {
+    transform: scale(0.96);
+  }
+
+  .punch-btn.idle {
+    box-shadow: 0 0 0 2px var(--accent-idle), inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+
+  .punch-btn.clocked-in {
+    background: #0d1f18;
+    box-shadow:
+      0 0 0 2px var(--accent-in),
+      0 0 60px -5px rgba(0,229,160,0.25),
+      inset 0 1px 0 rgba(0,229,160,0.1);
+    animation: pulse-in 2.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse-in {
+    0%, 100% { box-shadow: 0 0 0 2px var(--accent-in), 0 0 60px -5px rgba(0,229,160,0.25), inset 0 1px 0 rgba(0,229,160,0.1); }
+    50% { box-shadow: 0 0 0 2px var(--accent-in), 0 0 80px 0px rgba(0,229,160,0.35), inset 0 1px 0 rgba(0,229,160,0.1); }
+  }
+
+  .punch-icon {
+    font-size: 2.4rem;
+    line-height: 1;
+    transition: transform 0.3s ease;
+  }
+
+  .punch-btn:active .punch-icon {
+    transform: scale(0.9);
+  }
+
+  .punch-btn-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    transition: color 0.3s ease;
+  }
+
+  .punch-btn.clocked-in .punch-btn-label {
+    color: var(--accent-in);
+  }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.85rem;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-idle);
+    transition: background 0.4s ease;
+    flex-shrink: 0;
+  }
+
+  .status-dot.active {
+    background: var(--accent-in);
+    box-shadow: 0 0 8px var(--accent-in);
+    animation: blink 2s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .status-text {
+    color: var(--text-muted);
+    transition: color 0.3s ease;
+  }
+
+  .status-text.active {
+    color: var(--accent-in);
+  }
+
+  /* Time summary */
+  .time-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    width: 100%;
+  }
+
+  .time-cell {
+    background: var(--surface);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .time-cell-label {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .time-cell-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  /* Section card */
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .section-title {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-family: 'Syne', sans-serif;
+  }
+
+  /* Location tags */
+  .tag-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  .tag-btn {
+    flex: 1;
+    padding: 10px 0;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+  }
+
+  .tag-btn:hover {
+    border-color: var(--text-muted);
+    color: var(--text);
+  }
+
+  .tag-btn.active-home {
+    background: rgba(123,97,255,0.12);
+    border-color: var(--tag-home);
+    color: var(--tag-home);
+  }
+
+  .tag-btn.active-office {
+    background: rgba(255,159,67,0.12);
+    border-color: var(--tag-office);
+    color: var(--tag-office);
+  }
+
+  /* Task chips */
+  .task-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .task-chip {
+    padding: 6px 14px;
+    border-radius: 100px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+
+  .task-chip:hover {
+    border-color: var(--text-muted);
+    color: var(--text);
+  }
+
+  .task-chip.selected {
+    background: rgba(255,255,255,0.06);
+    border-color: var(--text);
+    color: var(--text);
+  }
+
+  /* Log */
+  .log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .log-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .log-item:last-child { border-bottom: none; }
+
+  .log-time {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text);
+    min-width: 48px;
+  }
+
+  .log-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .log-dot.in { background: var(--accent-in); }
+  .log-dot.out { background: var(--accent-out); }
+
+  /* Submit button */
+  .submit-btn {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    background: var(--accent-in);
+    color: #000;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .submit-btn.ready {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .submit-btn.ready:hover {
+    background: #00ffb3;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 30px -8px rgba(0,229,160,0.5);
+  }
+
+  .submit-btn.ready:active {
+    transform: translateY(0);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface);
+    border: 1px solid var(--accent-in);
+    color: var(--accent-in);
+    padding: 12px 24px;
+    border-radius: 100px;
+    font-size: 0.82rem;
+    letter-spacing: 0.05em;
+    opacity: 0;
+    transition: all 0.3s ease;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Ripple */
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(0,229,160,0.15);
+    transform: scale(0);
+    animation: ripple-anim 0.6s ease-out forwards;
+    pointer-events: none;
+  }
+
+  @keyframes ripple-anim {
+    to { transform: scale(4); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <div class="logo">KINTAI</div>
+    </div>
+    <div style="text-align:right">
+      <div class="clock" id="clock">--:--</div>
+      <div class="date-str" id="dateStr">---</div>
+    </div>
+  </div>
+
+  <!-- Punch Card -->
+  <div class="punch-card" id="punchCard">
+    <div class="status-label">出勤 / 退勤</div>
+
+    <button class="punch-btn idle" id="punchBtn" onclick="handlePunch(event)">
+      <span class="punch-icon" id="punchIcon">☀️</span>
+      <span class="punch-btn-label" id="punchLabel">出勤する</span>
+    </button>
+
+    <div class="status-bar">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-text" id="statusText">本日まだ打刻していません</span>
+    </div>
+
+    <div class="time-row">
+      <div class="time-cell">
+        <div class="time-cell-label">出勤</div>
+        <div class="time-cell-value" id="inTime">--:--</div>
+      </div>
+      <div class="time-cell">
+        <div class="time-cell-label">退勤</div>
+        <div class="time-cell-value" id="outTime">--:--</div>
+      </div>
+      <div class="time-cell">
+        <div class="time-cell-label">勤務時間</div>
+        <div class="time-cell-value" id="workDuration">0h 0m</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Location -->
+  <div class="section-card">
+    <div class="section-title">勤務場所</div>
+    <div class="tag-row">
+      <button class="tag-btn" id="tagHome" onclick="selectLocation('home')">🏠 在宅</button>
+      <button class="tag-btn" id="tagOffice" onclick="selectLocation('office')">🏢 出社</button>
+    </div>
+  </div>
+
+  <!-- Tasks -->
+  <div class="section-card">
+    <div class="section-title">本日の業務（複数選択可）</div>
+    <div class="task-grid" id="taskGrid"></div>
+  </div>
+
+  <!-- Log -->
+  <div class="section-card" id="logSection" style="display:none">
+    <div class="section-title">本日の打刻ログ</div>
+    <div class="log-list" id="logList"></div>
+  </div>
+
+  <!-- Submit -->
+  <button class="submit-btn" id="submitBtn" onclick="submitRecord()">本日の勤怠を確定する</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // State
+  const state = {
+    clockedIn: false,
+    inTime: null,
+    outTime: null,
+    location: null,
+    tasks: new Set(),
+    log: [],
+    timerInterval: null,
+  };
+
+  const tasks = [
+    '開発・実装', 'コードレビュー', 'ミーティング',
+    '資料作成', '調査・リサーチ', '設計・企画',
+    'テスト・QA', 'メール対応', 'その他'
+  ];
+
+  // Init task chips
+  const taskGrid = document.getElementById('taskGrid');
+  tasks.forEach(t => {
+    const chip = document.createElement('button');
+    chip.className = 'task-chip';
+    chip.textContent = t;
+    chip.dataset.task = t;
+    chip.onclick = () => toggleTask(chip, t);
+    taskGrid.appendChild(chip);
+  });
+
+  // Clock
+  function updateClock() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2,'0');
+    const m = String(now.getMinutes()).padStart(2,'0');
+    const s = String(now.getSeconds()).padStart(2,'0');
+    document.getElementById('clock').textContent = `${h}:${m}`;
+
+    const days = ['日','月','火','水','木','金','土'];
+    const dateStr = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')} (${days[now.getDay()]})`;
+    document.getElementById('dateStr').textContent = dateStr;
+
+    // Update duration
+    if (state.clockedIn && state.inTime) {
+      const diff = Math.floor((now - state.inTime) / 1000);
+      const h = Math.floor(diff / 3600);
+      const m = Math.floor((diff % 3600) / 60);
+      document.getElementById('workDuration').textContent = `${h}h ${m}m`;
+    }
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  function formatTime(date) {
+    return `${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
+  }
+
+  function handlePunch(e) {
+    const btn = document.getElementById('punchBtn');
+    const now = new Date();
+
+    // Ripple
+    const ripple = document.createElement('div');
+    ripple.className = 'ripple';
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    ripple.style.width = ripple.style.height = size + 'px';
+    ripple.style.left = (e.clientX - rect.left - size/2) + 'px';
+    ripple.style.top = (e.clientY - rect.top - size/2) + 'px';
+    btn.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 700);
+
+    if (!state.clockedIn) {
+      // Clock IN
+      state.clockedIn = true;
+      state.inTime = now;
+      state.log.push({ type: 'in', time: now });
+
+      btn.classList.remove('idle');
+      btn.classList.add('clocked-in');
+      document.getElementById('punchIcon').textContent = '🌙';
+      document.getElementById('punchLabel').textContent = '退勤する';
+      document.getElementById('statusDot').classList.add('active');
+      document.getElementById('statusText').textContent = '勤務中';
+      document.getElementById('statusText').classList.add('active');
+      document.getElementById('inTime').textContent = formatTime(now);
+      document.getElementById('punchCard').classList.add('is-in');
+
+      showToast(`✅ 出勤しました — ${formatTime(now)}`);
+    } else {
+      // Clock OUT
+      state.clockedIn = false;
+      state.outTime = now;
+      state.log.push({ type: 'out', time: now });
+
+      btn.classList.remove('clocked-in');
+      btn.classList.add('idle');
+      document.getElementById('punchIcon').textContent = '✔️';
+      document.getElementById('punchLabel').textContent = '再度出勤';
+      document.getElementById('statusDot').classList.remove('active');
+      document.getElementById('statusText').textContent = '本日の勤務終了';
+      document.getElementById('statusText').classList.remove('active');
+      document.getElementById('outTime').textContent = formatTime(now);
+      document.getElementById('punchCard').classList.remove('is-in');
+
+      const diff = Math.floor((now - state.inTime) / 1000);
+      const h = Math.floor(diff / 3600);
+      const m = Math.floor((diff % 3600) / 60);
+      document.getElementById('workDuration').textContent = `${h}h ${m}m`;
+
+      showToast(`🏁 退勤しました — ${formatTime(now)}`);
+    }
+
+    updateLog();
+    checkSubmitReady();
+  }
+
+  function selectLocation(loc) {
+    state.location = loc;
+    document.getElementById('tagHome').className = 'tag-btn' + (loc === 'home' ? ' active-home' : '');
+    document.getElementById('tagOffice').className = 'tag-btn' + (loc === 'office' ? ' active-office' : '');
+    checkSubmitReady();
+  }
+
+  function toggleTask(chip, task) {
+    if (state.tasks.has(task)) {
+      state.tasks.delete(task);
+      chip.classList.remove('selected');
+    } else {
+      state.tasks.add(task);
+      chip.classList.add('selected');
+    }
+    checkSubmitReady();
+  }
+
+  function updateLog() {
+    const logSection = document.getElementById('logSection');
+    const logList = document.getElementById('logList');
+    logSection.style.display = state.log.length ? '' : 'none';
+    logList.innerHTML = '';
+    state.log.forEach(entry => {
+      const item = document.createElement('div');
+      item.className = 'log-item';
+      item.innerHTML = `
+        <span class="log-time">${formatTime(entry.time)}</span>
+        <div class="log-dot ${entry.type}"></div>
+        <span>${entry.type === 'in' ? '出勤' : '退勤'}</span>
+      `;
+      logList.appendChild(item);
+    });
+  }
+
+  function checkSubmitReady() {
+    const ready = state.outTime && state.location && state.tasks.size > 0;
+    const btn = document.getElementById('submitBtn');
+    btn.classList.toggle('ready', ready);
+  }
+
+  function submitRecord() {
+    const summary = [
+      `📅 ${document.getElementById('dateStr').textContent}`,
+      `🕐 出勤：${formatTime(state.inTime)}`,
+      `🕕 退勤：${formatTime(state.outTime)}`,
+      `📍 場所：${state.location === 'home' ? '在宅' : '出社'}`,
+      `💼 業務：${[...state.tasks].join('、')}`,
+    ].join('\n');
+
+    showToast('🎉 勤怠を記録しました！');
+
+    setTimeout(() => {
+      alert('【勤怠確定】\n\n' + summary + '\n\n※ 実際のシステムではここでAPIへ送信されます');
+    }, 400);
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2800);
+  }
+</script>
+</body>
+</html>
